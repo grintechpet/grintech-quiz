@@ -2,6 +2,11 @@
    ?q=<이름> 이 있으면 그 퀴즈를, 없으면 퀴즈 목록을 보여준다. 블로그봇이 자동으로 올리는 파일이니 직접 고치지 마세요. */
 (function () {
   var BASE = "https://grintechpet.github.io/grintech-quiz";
+  var REWARD = Number("0") || 0;   // 0 이면 적립금 안내를 숨긴다
+  var DONE = {};
+  try { DONE = JSON.parse(localStorage.getItem("gtq_done") || "{}") || {}; } catch (e) { /* 사생활 보호 모드 */ }
+  var tok = new URLSearchParams(location.search).get("t");
+  if (tok) try { localStorage.setItem("gtq_token", JSON.stringify(tok)); } catch (e) { /* 무시 */ }
   var root = document.getElementById("gtq-root");
   if (!root) {
     root = document.createElement("div");
@@ -30,17 +35,26 @@
     '#gtq-root .gc:active{transform:translateY(4px);box-shadow:none}#gtq-root .gc .i{font-size:30px}#gtq-root .gc .t{flex:1;min-width:0}' +
     '#gtq-root .gc b{display:block;font-size:16px;font-weight:900;word-break:keep-all}#gtq-root .gc span{display:block;font-size:13px;color:#777;margin-top:2px;word-break:keep-all}' +
     '#gtq-root .gc em{font-style:normal;background:#58cc02;color:#fff;border-radius:12px;padding:8px 12px;font-weight:900;font-size:13px;box-shadow:0 3px 0 #46a302;white-space:nowrap}' +
-    '#gtq-root .ge{text-align:center;color:#777;padding:40px 10px}</style>';
+    '#gtq-root .ge{text-align:center;color:#777;padding:40px 10px}' +
+    '#gtq-root .gr{background:#fff8d6;border:2px solid #ffe27a;border-radius:16px;padding:12px 16px;margin:0 0 16px}#gtq-root .gr b{display:block;color:#b07d00;font-size:15px}#gtq-root .gr span{display:block;font-size:13px;color:#777;margin-top:2px}</style>';
   var ICONS = ["🐶", "🐱", "🩺", "🦴", "💊", "🐾"];
 
   function list(msg) {
     fetch(BASE + "/q/index.json" + bust).then(function (r) { return r.json(); }).then(function (items) {
       var h = CSS + '<div class="gl">' + (msg ? '<div class="ge">' + esc(msg) + '</div>' : "") +
         '<h2>반려동물 건강 퀴즈</h2><p class="s">문제를 풀면서 우리 아이 건강 상식을 확인해 보세요.</p>';
+      if (REWARD && items.length) {
+        var left = items.filter(function (q) { return !DONE[q.id]; }).length;
+        h += '<div class="gr"><b>🎁 퀴즈를 모두 맞히면 퀴즈마다 적립금 ' + REWARD + '원</b>' +
+          '<span>' + (left < items.length ? "완료 " + (items.length - left) + "개 · " : "") + '남은 퀴즈 ' + left + '개 = 최대 ' +
+          (left * REWARD).toLocaleString() + '원</span></div>';
+      }
       if (!items.length) h += '<div class="ge">아직 올라온 퀴즈가 없어요.</div>';
       items.forEach(function (q, k) {
+        var done = REWARD && q.id && DONE[q.id];
         h += '<a class="gc" href="' + location.pathname + '?q=' + encodeURIComponent(q.slug) + '">' +
-          '<span class="i">' + ICONS[k % ICONS.length] + '</span><span class="t"><b>' + esc(q.title) + '</b><span>' + esc(q.intro) + '</span></span><em>풀기</em></a>';
+          '<span class="i">' + (done ? "✅" : ICONS[k % ICONS.length]) + '</span><span class="t"><b>' + esc(q.title) + '</b><span>' + esc(q.intro) + '</span></span>' +
+          '<em' + (done ? ' style="background:#afafaf;box-shadow:0 3px 0 #8f8f8f"' : '') + '>' + (done ? "완료" : REWARD ? "+" + REWARD + "원" : "풀기") + '</em></a>';
       });
       mount(h + "</div>");
     }).catch(function () { mount(CSS + '<div class="gl"><div class="ge">퀴즈 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div></div>'); });
